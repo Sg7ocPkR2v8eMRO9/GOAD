@@ -13,11 +13,15 @@ provider "azurerm" {
   subscription_id = var.subscription_id
 }
 
-resource "azurerm_resource_group" "resource_group" {
-  name     = var.resource_group_name
-  location = var.location
-  tags = {
+locals {
+  common_tags = {
     project = "taskforce-goad"
     source  = "GOAD/taskforce"
   }
+}
+
+resource "azurerm_resource_group" "resource_group" {
+  name     = var.resource_group_name
+  location = var.location
+  tags     = local.common_tags
 }

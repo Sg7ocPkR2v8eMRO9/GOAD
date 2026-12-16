@@ -159,4 +159,9 @@ variable "baseline_snapshot_date" {
   description = "Datum-stempel (bv \"2026-12-16\") die in de snapshot-naam komt. Verplicht als baseline_snapshot_enabled=true; bump deze waarde om een nieuwe baseline te maken."
   type        = string
   default     = ""
+
+  validation {
+    condition     = !var.baseline_snapshot_enabled || var.baseline_snapshot_date != ""
+    error_message = "baseline_snapshot_date is verplicht als baseline_snapshot_enabled=true (bv \"2026-12-16\")."
+  }
 }

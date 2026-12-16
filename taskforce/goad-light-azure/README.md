@@ -126,18 +126,15 @@ weer aanzetten; de 19:00-schedule pakt 'm de volgende dag opnieuw.
 
 ## Baseline-snapshot -- nieuwe nemen & restore
 
-Declaratief in `snapshots.tf`, in state zichtbaar, `prevent_destroy=true` (dus
-geen per-ongeluk `terraform destroy`). Eerste snapshot zit in de quickstart.
+Declaratief in `snapshots.tf`, in state zichtbaar. Eerste snapshot zit in de quickstart.
 
-**Nieuwe baseline nemen** (overschrijft de bestaande):
+**Nieuwe baseline nemen**: bump de datum, de snapshot-naam verandert mee
+(Azure name = ForceNew) dus Terraform doet automatisch destroy+recreate:
 
 ```bash
 terraform apply \
   -var='baseline_snapshot_enabled=true' \
-  -var='baseline_snapshot_date=YYYY-MM-DD' \
-  -replace='azurerm_snapshot.baseline["dc01"]' \
-  -replace='azurerm_snapshot.baseline["dc02"]' \
-  -replace='azurerm_snapshot.baseline["srv02"]'
+  -var='baseline_snapshot_date=YYYY-MM-DD'
 ```
 
 **Restore een VM naar een snapshot** (voorbeeld voor `dc01`):
@@ -150,7 +147,7 @@ SNAP=$(az snapshot show -g $RG -n snap-goad-light-dc01-baseline-YYYY-MM-DD --que
 az disk create -g $RG -n dc01-restored --source "$SNAP" --sku Standard_LRS
 NEW_DISK=$(az disk show -g $RG -n dc01-restored --query id -o tsv)
 
-az vm stop -g $RG -n $VM
+az vm deallocate -g $RG -n $VM    # disk-swap vereist "Stopped (deallocated)"
 az vm update -g $RG -n $VM --set storageProfile.osDisk.managedDisk.id="$NEW_DISK"
 az vm start -g $RG -n $VM
 # Oude disk niet automatisch opgeruimd; `az disk delete` handmatig als je zeker bent.

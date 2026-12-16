@@ -12,16 +12,12 @@ resource "azurerm_windows_virtual_machine" "goad-vm" {
     azurerm_network_interface.goad-vm-nic[each.key].id,
   ]
 
-  # Schedule-tag + conditionele PowerState-tag -- zelfde conventie als
-  # artex-lab (lab/terraform/compute.tf). De 19:00-shutdown regelen we in
-  # schedule.tf; de 07:00-autostart leest een subscription-brede automation
-  # af van de PowerState=AutoStart-tag (die automation staat buiten dit project).
+  # 19:00-shutdown via schedule.tf. De 07:00-autostart heeft Azure niet native --
+  # een subscription-brede automation triggert op PowerState=AutoStart. Die
+  # automation staat buiten dit project; wij zetten alleen de tag die zij leest.
   tags = merge(
-    {
-      project  = "taskforce-goad"
-      source   = "GOAD/taskforce"
-      Schedule = each.value.schedule_mode
-    },
+    local.common_tags,
+    { Schedule = each.value.schedule_mode },
     each.value.schedule_mode == "business_hours" ? { PowerState = "AutoStart" } : {}
   )
 
