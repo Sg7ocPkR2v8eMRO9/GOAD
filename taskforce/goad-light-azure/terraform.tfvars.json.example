@@ -11,6 +11,9 @@
 
   "username":            "goadmin",
 
+  "baseline_snapshot_enabled": false,
+  "baseline_snapshot_date":    "",
+
   "vm_config": {
     "dc01": {
       "name":            "dc01",
@@ -20,7 +23,8 @@
       "windows_version": "latest",
       "ip_offset":       10,
       "password":        "8dCT-DJjgScp",
-      "size":            "Standard_B2s"
+      "size":            "Standard_B2s",
+      "schedule_mode":   "business_hours"
     },
     "dc02": {
       "name":            "dc02",
@@ -30,7 +34,8 @@
       "windows_version": "latest",
       "ip_offset":       11,
       "password":        "NgtI75cKV+Pu",
-      "size":            "Standard_B2s"
+      "size":            "Standard_B2s",
+      "schedule_mode":   "business_hours"
     },
     "srv02": {
       "name":            "srv02",
@@ -40,7 +45,8 @@
       "windows_version": "latest",
       "ip_offset":       22,
       "password":        "NgtI75cKV+Pu",
-      "size":            "Standard_B2s"
+      "size":            "Standard_B2s",
+      "schedule_mode":   "business_hours"
     }
   }
 }

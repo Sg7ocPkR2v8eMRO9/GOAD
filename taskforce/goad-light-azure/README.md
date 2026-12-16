@@ -68,29 +68,93 @@ terraform apply tfplan
 of kleinere subnets vereisen ook aanpassen van de ip_offset-validatie in
 `variables.tf`. Validatie faalt als je subnet_cidr iets anders dan /24 geeft.
 
-## Eerste gebruik
+## Quickstart: omgeving optuigen
 
 ```bash
 cd taskforce/goad-light-azure
-az login                         # Team-Offsec subscription
-terraform init                   # eerste keer (backend + provider)
-terraform plan -out tfplan
-terraform apply tfplan
+az login                                  # Team-Offsec subscription
+terraform init                            # eerste keer (backend + provider)
+terraform plan -out tfplan                # 14 resources
+terraform apply tfplan                    # VMs + NICs + NSG + VNet + custom-script-ext
 ```
+
+**VNet-peering** vanuit `taskforce-artex` -- zodat de Artex-VM de GOAD-hosts kan bereiken:
+
+```jsonc
+// taskforce-artex/lab/terraform/terraform.tfvars.json
+"peered_vnets": [
+  { "name": "goad-light-virtual-network", "resource_group_name": "rg-taskforce-goad" }
+]
+```
+
+Dan in de artex-folder `terraform apply`.
+
+**Ansible-rol** draaien vanaf `vm-artex-lab` (zie [Ansible-versie pinnen](#ansible-versie-pinnen-belangrijk) + [`ansible/inventory-vm`](#ansibleinventory-vm-override-van-upstream)) -- duurt ~1u20.
+
+**Baseline-snapshot** aanzetten NA succesvolle Ansible-rol:
+
+```bash
+terraform apply \
+  -var='baseline_snapshot_enabled=true' \
+  -var='baseline_snapshot_date=YYYY-MM-DD'
+# +3 snapshots, +3 shutdown-schedules, ~3 tag-updates (metadata-only)
+```
+
+**Artex-scope**: GOAD-CIDR `10.61.0.0/16` zet je **per task** in Artex (geen container-env-wijziging -- Artex rendert per task een egress-proxy met eigen `ARTEX_SCOPE_CIDRS`).
 
 ## Kosten (indicatief)
 
 - 3x `Standard_B2s` Windows = ~EUR 110/maand 24/7.
-- Deallocated: alleen storage (~EUR 10/maand).
-- **Deallocate na gebruik**:
+- Met `schedule_mode = "business_hours"` (default): 19:00 auto-deallocate, 07:00 autostart -> ~EUR 40/maand.
+- Deallocated vanuit `off`/handmatig: alleen storage (~EUR 10/maand).
+- Handmatig deallocaten buiten schedule:
   `az vm deallocate --ids $(az vm list -g rg-taskforce-goad --query "[].id" -o tsv)`
 
-## Na succesvolle apply
+## Deallocate-schedule (kosten)
 
-1. Snapshot de OS-disks (eerste AD-provisioning duurt lang).
-2. Peering aanzetten (uncomment in `network.tf`) als Artex de VMs moet bereiken.
-3. Artex-env op `vm-artex-lab` bijwerken: `ARTEX_SCOPE_CIDRS` uitbreiden met `10.61.0.0/16`.
-4. Ansible-rol draaien vanaf de Artex-VM (peered, zie `ansible/inventory-vm`).
+Elke VM in `vm_config` heeft `schedule_mode`; zelfde conventie als
+`taskforce-artex/lab/terraform/compute.tf`:
+
+- `business_hours` -- 19:00 auto-deallocate + 07:00 auto-start (de autostart
+  leest subscription-brede automation af van de `PowerState=AutoStart`-tag
+  die `windows.tf` zet; die automation staat buiten dit project).
+- `24_7` -- geen shutdown, geen autostart. Bewust 24/7 aan (~EUR 110/mnd per VM).
+- `off` -- alleen 19:00 shutdown als vangnet voor handmatige aanzet.
+
+Tijdens actieve test-sessies kun je een VM tijdelijk met `az vm start -g rg-taskforce-goad -n <naam>`
+weer aanzetten; de 19:00-schedule pakt 'm de volgende dag opnieuw.
+
+## Baseline-snapshot -- nieuwe nemen & restore
+
+Declaratief in `snapshots.tf`, in state zichtbaar, `prevent_destroy=true` (dus
+geen per-ongeluk `terraform destroy`). Eerste snapshot zit in de quickstart.
+
+**Nieuwe baseline nemen** (overschrijft de bestaande):
+
+```bash
+terraform apply \
+  -var='baseline_snapshot_enabled=true' \
+  -var='baseline_snapshot_date=YYYY-MM-DD' \
+  -replace='azurerm_snapshot.baseline["dc01"]' \
+  -replace='azurerm_snapshot.baseline["dc02"]' \
+  -replace='azurerm_snapshot.baseline["srv02"]'
+```
+
+**Restore een VM naar een snapshot** (voorbeeld voor `dc01`):
+
+```bash
+RG=rg-taskforce-goad
+VM=goad-light-vm-dc01
+SNAP=$(az snapshot show -g $RG -n snap-goad-light-dc01-baseline-YYYY-MM-DD --query id -o tsv)
+
+az disk create -g $RG -n dc01-restored --source "$SNAP" --sku Standard_LRS
+NEW_DISK=$(az disk show -g $RG -n dc01-restored --query id -o tsv)
+
+az vm stop -g $RG -n $VM
+az vm update -g $RG -n $VM --set storageProfile.osDisk.managedDisk.id="$NEW_DISK"
+az vm start -g $RG -n $VM
+# Oude disk niet automatisch opgeruimd; `az disk delete` handmatig als je zeker bent.
+```
 
 ## Ansible-versie pinnen (BELANGRIJK)
 

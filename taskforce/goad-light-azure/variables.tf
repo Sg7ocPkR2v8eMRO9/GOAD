@@ -81,7 +81,7 @@ variable "username" {
 }
 
 variable "vm_config" {
-  description = "Per-VM configuratie. ip_offset wordt via cidrhost(subnet_cidr, offset) omgezet in een private IP; dus renumbering van subnet raakt deze map niet. Passwords zijn upstream GOAD-publiek -- override via tfvars voor non-public labs."
+  description = "Per-VM configuratie. ip_offset wordt via cidrhost(subnet_cidr, offset) omgezet in een private IP; dus renumbering van subnet raakt deze map niet. Passwords zijn upstream GOAD-publiek -- override via tfvars voor non-public labs. schedule_mode volgt de artex-lab conventie: business_hours | 24_7 | off (zie README)."
   type = map(object({
     name            = string
     publisher       = string
@@ -91,6 +91,7 @@ variable "vm_config" {
     ip_offset       = number
     password        = string
     size            = string
+    schedule_mode   = string
   }))
 
   default = {
@@ -103,6 +104,7 @@ variable "vm_config" {
       ip_offset       = 10
       password        = "8dCT-DJjgScp"
       size            = "Standard_B2s"
+      schedule_mode   = "business_hours"
     }
     "dc02" = {
       name            = "dc02"
@@ -113,6 +115,7 @@ variable "vm_config" {
       ip_offset       = 11
       password        = "NgtI75cKV+Pu"
       size            = "Standard_B2s"
+      schedule_mode   = "business_hours"
     }
     "srv02" = {
       name            = "srv02"
@@ -123,6 +126,7 @@ variable "vm_config" {
       ip_offset       = 22
       password        = "NgtI75cKV+Pu"
       size            = "Standard_B2s"
+      schedule_mode   = "business_hours"
     }
   }
 
@@ -138,4 +142,21 @@ variable "vm_config" {
     condition     = length(distinct([for v in var.vm_config : v.ip_offset])) == length(var.vm_config)
     error_message = "vm_config.ip_offset moet uniek zijn per VM -- dubbele offsets geven een static-IP-conflict bij apply."
   }
+
+  validation {
+    condition     = alltrue([for v in var.vm_config : contains(["business_hours", "24_7", "off"], v.schedule_mode)])
+    error_message = "vm_config.schedule_mode moet \"business_hours\", \"24_7\" of \"off\" zijn (anders draait auto-shutdown stilzwijgend niet)."
+  }
+}
+
+variable "baseline_snapshot_enabled" {
+  description = "Maak een OS-disk snapshot per VM als declaratieve baseline. Aanzetten NA een succesvolle Ansible-rol, niet bij eerste apply. prevent_destroy staat aan -- bewust vervangen vereist een flip van baseline_snapshot_date + terraform apply -replace."
+  type        = bool
+  default     = false
+}
+
+variable "baseline_snapshot_date" {
+  description = "Datum-stempel (bv \"2026-12-16\") die in de snapshot-naam komt. Verplicht als baseline_snapshot_enabled=true; bump deze waarde om een nieuwe baseline te maken."
+  type        = string
+  default     = ""
 }
