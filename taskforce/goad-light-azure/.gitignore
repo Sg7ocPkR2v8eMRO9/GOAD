@@ -1,0 +1,9 @@
+# Terraform-state + lokale overrides (secrets of env-specifiek).
+*.tfvars
+*.tfvars.json
+!terraform.tfvars.json.example
+*.tfplan
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
