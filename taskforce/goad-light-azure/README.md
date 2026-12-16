@@ -26,8 +26,8 @@ dagelijks gebruik niet aan.
 - Geen jumpbox met public IP (upstream deed dat; wij gaan via Artex-VNet).
 - Geen VNet-peering actief (resources staan in `network.tf` uitgecommentarieerd
   -- vereist Network Contributor op `rg-taskforce-lab`).
-- Geen Ansible-run; dit is alleen infra. GOAD's eigen `goad.py` of handmatige
-  Ansible-roll hierna.
+- Geen Ansible-run binnen Terraform; dit is alleen infra. Voor de handmatige
+  rol-uitvoer is er wel `ansible/inventory-vm` (zie onder).
 - `goad.py`-compatible outputs: nee -- upstream `goad.py` verwacht hyphen-named
   outputs (`ubuntu-jumpbox-ip`), wij gebruiken underscores. Geen probleem zolang
   we niet via `goad.py` provisioneren.
@@ -90,6 +90,42 @@ terraform apply tfplan
 1. Snapshot de OS-disks (eerste AD-provisioning duurt lang).
 2. Peering aanzetten (uncomment in `network.tf`) als Artex de VMs moet bereiken.
 3. Artex-env op `vm-artex-lab` bijwerken: `ARTEX_SCOPE_CIDRS` uitbreiden met `10.61.0.0/16`.
+4. Ansible-rol draaien vanaf de Artex-VM (peered, zie `ansible/inventory-vm`).
+
+## Ansible-versie pinnen (BELANGRIJK)
+
+GOAD's `pyproject.toml` pint `ansible-core==2.18.0` (voor Python >=3.11).
+Nieuwere `ansible-core` (2.19/2.20/2.21) is strenger op `when:`-conditionals
+en variable-resolution en faalt op upstream-patronen die 2.18 nog accepteert.
+`ANSIBLE_ALLOW_BROKEN_CONDITIONALS=1` dekt maar een deel af.
+
+Installeer dus:
+
+```bash
+python3 -m venv ~/goad-ansible
+~/goad-ansible/bin/pip install 'ansible-core==2.18.0' 'ansible==11.*' pywinrm
+```
+
+## `ansible/inventory-vm` (override van upstream)
+
+Twee inventories tegelijk mee-laden om `main.yml` te draaien:
+
+```bash
+ansible-playbook \
+  -i taskforce/goad-light-azure/ansible/inventory-vm \
+  -i ad/GOAD-Light/data/inventory \
+  ansible/main.yml
+```
+
+`inventory-vm` bevat:
+
+- Directe IPs + per-host `ansible_password` (upstream `providers/azure/inventory`
+  is template-only en wordt door `goad.py` gerendered -- wij gebruiken `goad.py` niet).
+- WinRM over HTTPS (5986) -- `ConfigureRemotingForAnsible.ps1` opent alleen
+  5986 in de firewall, 5985 krijgt geen rule.
+- **Missing globals** die upstream `ad/GOAD-Light/data/inventory` niet heeft
+  maar `main.yml` wel nodig heeft (`keyboard_layouts`, `add_route`,
+  `route_gateway`, `route_network`). Upstream tree raken we niet aan.
 
 ## Veiligheid
 

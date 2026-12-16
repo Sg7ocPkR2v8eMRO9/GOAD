@@ -1,0 +1,11 @@
+[default]
+dc01  ansible_host=127.0.0.1 ansible_port=15985 dns_domain=dc01 dict_key=dc01 ansible_user=ansible ansible_password=8dCT-DJjgScp
+dc02  ansible_host=127.0.0.1 ansible_port=15986 dns_domain=dc01 dict_key=dc02 ansible_user=ansible ansible_password=NgtI75cKV+Pu
+srv02 ansible_host=127.0.0.1 ansible_port=15987 dns_domain=dc02 dict_key=srv02 ansible_user=ansible ansible_password=NgtI75cKV+Pu
+
+[all:vars]
+admin_user=goadmin
+ansible_connection=winrm
+ansible_winrm_scheme=https
+ansible_winrm_transport=basic
+ansible_winrm_server_cert_validation=ignore
